@@ -10,6 +10,8 @@
 #define DUPLICATE_WINDOW_MIN 10
 #define MINUTES_PER_HOUR 60
 #define HOURS_PER_DAY 24
+#define MINUTES_PER_DAY 1440
+#define HALF_DAY_MINUTES 720
 #define LINE_BUFFER_SIZE 256
 #define EVENT_FIELDS_COUNT 5
 
@@ -24,16 +26,17 @@ typedef struct
 
 int read_line(char *buffer, int buffer_size);
 int parse_event(const char *line, Event *out_event);
+int add_to_buffer(Event *buffer, int *count, int max_size, Event item);
+int get_period_minutes(Event start_event, Event current_event);
+int get_time_distance(Event first_event, Event second_event);
+int should_archive(const Event *buffer, int count, int max_size, int interval_min);
 
 int main(void)
 {
-    setlocale(LC_ALL, "");
-    char input_line[LINE_BUFFER_SIZE];
-    Event item;
-    if (read_line(input_line, LINE_BUFFER_SIZE) && parse_event(input_line, &item))
-    {
-        printf("%02d:%02d %02d %d %d\n", item.h, item.m, item.node, item.jobs, item.duration);
-    }
+    Event buffer[MAX_BUFFER_EVENTS];
+    int buffer_count = 0;
+    (void)buffer;
+    (void)buffer_count;
     return 0;
 }
 
@@ -100,5 +103,81 @@ int parse_event(const char *line, Event *out_event)
     out_event->duration = duration_val;
 
     return 1;
+}
+
+int add_to_buffer(Event *buffer, int *count, int max_size, Event item)
+{
+    if (buffer == NULL || count == NULL)
+    {
+        return 0;
+    }
+
+    if (*count < 0 || *count >= max_size)
+    {
+        return 0;
+    }
+
+    buffer[*count] = item;
+    (*count)++;
+
+    return 1;
+}
+
+int get_period_minutes(Event start_event, Event current_event)
+{
+    int start_total = start_event.h * MINUTES_PER_HOUR + start_event.m;
+    int current_total = current_event.h * MINUTES_PER_HOUR + current_event.m;
+    int elapsed = current_total - start_total;
+
+    if (elapsed < -HALF_DAY_MINUTES)
+    {
+        elapsed += MINUTES_PER_DAY;
+    }
+    else if (elapsed < 0)
+    {
+        elapsed = 0;
+    }
+
+    return elapsed;
+}
+
+int get_time_distance(Event first_event, Event second_event)
+{
+    int first_total = first_event.h * MINUTES_PER_HOUR + first_event.m;
+    int second_total = second_event.h * MINUTES_PER_HOUR + second_event.m;
+    int distance = abs(first_total - second_total);
+
+    if (distance > HALF_DAY_MINUTES)
+    {
+        distance = MINUTES_PER_DAY - distance;
+    }
+
+    return distance;
+}
+
+int should_archive(const Event *buffer, int count, int max_size, int interval_min)
+{
+    if (buffer == NULL || count <= 0)
+    {
+        return 0;
+    }
+
+    if (count >= max_size)
+    {
+        return 1;
+    }
+
+    if (count < 2)
+    {
+        return 0;
+    }
+
+    int elapsed_min = get_period_minutes(buffer[0], buffer[count - 1]);
+    if (elapsed_min >= interval_min)
+    {
+        return 1;
+    }
+
+    return 0;
 }
 
