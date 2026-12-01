@@ -30,6 +30,10 @@ int add_to_buffer(Event *buffer, int *count, int max_size, Event item);
 int get_period_minutes(Event start_event, Event current_event);
 int get_time_distance(Event first_event, Event second_event);
 int should_archive(const Event *buffer, int count, int max_size, int interval_min);
+int is_duplicate(Event first_event, Event second_event, int window_min);
+int filter_duplicates(const Event *source, int source_count, Event *unique_list, int *removed_count);
+int compare_events(Event left_event, Event right_event);
+int sort_events(Event *events, int count);
 
 int main(void)
 {
@@ -179,5 +183,101 @@ int should_archive(const Event *buffer, int count, int max_size, int interval_mi
     }
 
     return 0;
+}
+
+int is_duplicate(Event first_event, Event second_event, int window_min)
+{
+    if (first_event.node != second_event.node || first_event.jobs != second_event.jobs)
+    {
+        return 0;
+    }
+
+    if (get_time_distance(first_event, second_event) <= window_min)
+    {
+        return 1;
+    }
+
+    return 0;
+}
+
+int filter_duplicates(const Event *source, int source_count, Event *unique_list, int *removed_count)
+{
+    if (removed_count != NULL)
+    {
+        *removed_count = 0;
+    }
+
+    if (source == NULL || unique_list == NULL || removed_count == NULL || source_count <= 0)
+    {
+        return 0;
+    }
+
+    int unique_count = 0;
+    int dropped_count = 0;
+
+    for (int i = 0; i < source_count; i++)
+    {
+        int duplicate_found = 0;
+        for (int j = 0; j < unique_count; j++)
+        {
+            if (is_duplicate(unique_list[j], source[i], DUPLICATE_WINDOW_MIN))
+            {
+                duplicate_found = 1;
+                break;
+            }
+        }
+
+        if (duplicate_found)
+        {
+            dropped_count++;
+        }
+        else
+        {
+            unique_list[unique_count] = source[i];
+            unique_count++;
+        }
+    }
+
+    *removed_count = dropped_count;
+    return unique_count;
+}
+
+int compare_events(Event left_event, Event right_event)
+{
+    if (left_event.node != right_event.node)
+    {
+        return left_event.node - right_event.node;
+    }
+
+    int left_minutes = left_event.h * MINUTES_PER_HOUR + left_event.m;
+    int right_minutes = right_event.h * MINUTES_PER_HOUR + right_event.m;
+
+    return left_minutes - right_minutes;
+}
+
+int sort_events(Event *events, int count)
+{
+    if (events == NULL || count <= 1)
+    {
+        return 0;
+    }
+
+    int swap_count = 0;
+
+    for (int i = 0; i < count - 1; i++)
+    {
+        for (int j = 0; j < count - 1 - i; j++)
+        {
+            if (compare_events(events[j], events[j + 1]) > 0)
+            {
+                Event temp_event = events[j];
+                events[j] = events[j + 1];
+                events[j + 1] = temp_event;
+                swap_count++;
+            }
+        }
+    }
+
+    return swap_count;
 }
 
