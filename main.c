@@ -84,7 +84,8 @@ int main(void)
             break;
         }
 
-        if (sscanf(input_line, "%d", &menu_choice) != 1)
+        char extra_char = '\0';
+        if (sscanf(input_line, "%d %c", &menu_choice, &extra_char) != 1)
         {
             printf("Ошибка: введите целое число от 0 до 7.\n");
             menu_choice = -1;
@@ -202,7 +203,7 @@ int main(void)
             int search_source = 0;
             printf("Выберите область поиска (1 - архивный файл, 2 - оперативный буфер): ");
             if (!read_line(input_line, LINE_BUFFER_SIZE) ||
-                sscanf(input_line, "%d", &search_source) != 1 ||
+                sscanf(input_line, "%d %c", &search_source, &extra_char) != 1 ||
                 (search_source != 1 && search_source != 2))
             {
                 printf("Ошибка: укажите 1 (архив) или 2 (буфер).\n");
@@ -227,7 +228,7 @@ int main(void)
             int target_node = 0;
             printf("Введите номер искомого узла (целое число > 0): ");
             if (!read_line(input_line, LINE_BUFFER_SIZE) ||
-                sscanf(input_line, "%d", &target_node) != 1 ||
+                sscanf(input_line, "%d %c", &target_node, &extra_char) != 1 ||
                 target_node <= 0)
             {
                 printf("Ошибка: номер узла должен быть положительным целым числом.\n");
